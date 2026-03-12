@@ -1,0 +1,571 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>贪吃蛇游戏</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Arial', sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            padding: 20px;
+        }
+
+        .game-container {
+            background: white;
+            border-radius: 20px;
+            padding: 30px;
+            box-shadow: 0 20px 60px rgba(0, 0, 0, 0.3);
+            text-align: center;
+        }
+
+        h1 {
+            color: #333;
+            margin-bottom: 20px;
+            font-size: 32px;
+        }
+
+        .score-board {
+            display: flex;
+            justify-content: space-around;
+            margin-bottom: 20px;
+            font-size: 18px;
+            color: #555;
+        }
+
+        .score-item {
+            background: #f0f0f0;
+            padding: 10px 20px;
+            border-radius: 10px;
+        }
+
+        .score-item span {
+            font-weight: bold;
+            color: #667eea;
+        }
+
+        canvas {
+            border: 3px solid #333;
+            border-radius: 10px;
+            display: block;
+            margin: 0 auto 20px;
+            background: #f8f8f8;
+        }
+
+        .controls {
+            display: flex;
+            justify-content: center;
+            gap: 15px;
+            margin-bottom: 20px;
+        }
+
+        button {
+            padding: 12px 30px;
+            font-size: 16px;
+            font-weight: bold;
+            border: none;
+            border-radius: 8px;
+            cursor: pointer;
+            transition: all 0.3s;
+            color: white;
+        }
+
+        .btn-start {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+        }
+
+        .btn-pause {
+            background: linear-gradient(135deg, #f093fb 0%, #f5576c 100%);
+        }
+
+        .btn-reset {
+            background: linear-gradient(135deg, #4facfe 0%, #00f2fe 100%);
+        }
+
+        .speed-control {
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            gap: 15px;
+            margin-bottom: 20px;
+        }
+
+        .speed-control label {
+            color: #555;
+            font-size: 16px;
+        }
+
+        .speed-control input[type="range"] {
+            width: 200px;
+            cursor: pointer;
+        }
+
+        .speed-control span {
+            font-weight: bold;
+            color: #667eea;
+            min-width: 80px;
+            text-align: center;
+        }
+
+        button:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 5px 15px rgba(0, 0, 0, 0.2);
+        }
+
+        button:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+            transform: none;
+        }
+
+        .instructions {
+            color: #666;
+            font-size: 14px;
+            line-height: 1.8;
+        }
+
+        .instructions p {
+            margin: 5px 0;
+        }
+
+        .game-over {
+            display: none;
+            position: fixed;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            background: white;
+            padding: 40px;
+            border-radius: 20px;
+            box-shadow: 0 20px 60px rgba(0, 0, 0, 0.5);
+            z-index: 1000;
+        }
+
+        .game-over h2 {
+            color: #f5576c;
+            margin-bottom: 20px;
+            font-size: 36px;
+        }
+
+        .game-over p {
+            font-size: 20px;
+            margin: 10px 0;
+            color: #333;
+        }
+
+        .game-over button {
+            margin: 10px;
+        }
+
+        .game-over-buttons {
+            display: flex;
+            justify-content: center;
+            gap: 15px;
+            margin-top: 20px;
+        }
+    </style>
+</head>
+<body>
+    <div class="game-container">
+        <h1>🐍 贪吃蛇游戏</h1>
+        
+        <div class="score-board">
+            <div class="score-item">当前分数: <span id="currentScore">0</span></div>
+            <div class="score-item">最高分数: <span id="highScore">0</span></div>
+        </div>
+
+        <canvas id="gameCanvas" width="400" height="400"></canvas>
+
+        <div class="speed-control">
+            <label for="speedSlider">游戏速度:</label>
+            <input type="range" id="speedSlider" min="1" max="10" value="5">
+            <span id="speedValue">中速</span>
+        </div>
+
+        <div class="controls">
+            <button class="btn-start" id="startBtn">开始游戏</button>
+            <button class="btn-pause" id="pauseBtn">暂停</button>
+            <button class="btn-reset" id="resetBtn">重新开始</button>
+        </div>
+
+        <div class="instructions">
+            <p>🎮 使用键盘方向键 ↑ ↓ ← → 控制蛇的移动</p>
+            <p>🍎 吃到食物得 10 分</p>
+            <p>⚠️ 碰到墙壁或自己，游戏结束</p>
+        </div>
+    </div>
+
+    <div class="game-over" id="gameOverModal">
+        <h2>游戏结束!</h2>
+        <p>最终分数: <span id="finalScore">0</span></p>
+        <div class="game-over-buttons">
+            <button class="btn-start" onclick="restartGame()">再来一局</button>
+            <button class="btn-reset" onclick="exitGame()">退出游戏</button>
+        </div>
+    </div>
+
+    <script>
+        const canvas = document.getElementById('gameCanvas');
+        const ctx = canvas.getContext('2d');
+        const gridSize = 20;
+        const tileCount = canvas.width / gridSize;
+
+        let snake = [];
+        let food = {};
+        let direction = 'right';
+        let nextDirection = 'right';
+        let score = 0;
+        let highScore = localStorage.getItem('snakeHighScore') || 0;
+        let gameLoop;
+        let isGameRunning = false;
+        let isPaused = false;
+        let gameSpeed = 100;
+
+        const speedMap = {
+            1: { ms: 200, label: '超慢' },
+            2: { ms: 175, label: '很慢' },
+            3: { ms: 150, label: '慢' },
+            4: { ms: 125, label: '较慢' },
+            5: { ms: 100, label: '中速' },
+            6: { ms: 80, label: '较快' },
+            7: { ms: 60, label: '快' },
+            8: { ms: 45, label: '很快' },
+            9: { ms: 35, label: '超快' },
+            10: { ms: 25, label: '极速' }
+        };
+
+        document.getElementById('highScore').textContent = highScore;
+
+        function initGame() {
+            snake = [
+                { x: 5, y: 10 },
+                { x: 4, y: 10 },
+                { x: 3, y: 10 }
+            ];
+            direction = 'right';
+            nextDirection = 'right';
+            score = 0;
+            document.getElementById('currentScore').textContent = score;
+            generateFood();
+            draw();
+        }
+
+        function generateFood() {
+            do {
+                food = {
+                    x: Math.floor(Math.random() * tileCount),
+                    y: Math.floor(Math.random() * tileCount)
+                };
+            } while (snake.some(segment => segment.x === food.x && segment.y === food.y));
+        }
+
+        function draw() {
+            ctx.fillStyle = '#f8f8f8';
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+            drawFood();
+            drawSnake();
+        }
+
+        function drawSnake() {
+            snake.forEach((segment, index) => {
+                const x = segment.x * gridSize;
+                const y = segment.y * gridSize;
+                const centerX = x + gridSize / 2;
+                const centerY = y + gridSize / 2;
+                const radius = (gridSize - 2) / 2;
+
+                if (index === 0) {
+                    drawSnakeHead(centerX, centerY, radius);
+                } else {
+                    drawSnakeBody(centerX, centerY, radius, index);
+                }
+            });
+        }
+
+        function drawSnakeHead(x, y, radius) {
+            ctx.save();
+            
+            ctx.beginPath();
+            ctx.arc(x, y, radius, 0, Math.PI * 2);
+            
+            const gradient = ctx.createRadialGradient(x - radius / 3, y - radius / 3, 0, x, y, radius);
+            gradient.addColorStop(0, '#66BB6A');
+            gradient.addColorStop(1, '#2E7D32');
+            ctx.fillStyle = gradient;
+            ctx.fill();
+            
+            ctx.strokeStyle = '#1B5E20';
+            ctx.lineWidth = 2;
+            ctx.stroke();
+
+            ctx.fillStyle = '#1B5E20';
+            
+            let eyeOffsetX, eyeOffsetY;
+            let eyeAngle = 0;
+            
+            switch (direction) {
+                case 'up':
+                    eyeAngle = -Math.PI / 2;
+                    eyeOffsetX = 4;
+                    eyeOffsetY = -4;
+                    break;
+                case 'down':
+                    eyeAngle = Math.PI / 2;
+                    eyeOffsetX = 4;
+                    eyeOffsetY = 4;
+                    break;
+                case 'left':
+                    eyeAngle = Math.PI;
+                    eyeOffsetX = -4;
+                    eyeOffsetY = 4;
+                    break;
+                case 'right':
+                    eyeAngle = 0;
+                    eyeOffsetX = 4;
+                    eyeOffsetY = 4;
+                    break;
+            }
+
+            const eyeRadius = 3;
+            const eyeDistance = radius / 2.5;
+
+            const leftEyeX = x + Math.cos(eyeAngle - Math.PI / 4) * eyeDistance;
+            const leftEyeY = y + Math.sin(eyeAngle - Math.PI / 4) * eyeDistance;
+            const rightEyeX = x + Math.cos(eyeAngle + Math.PI / 4) * eyeDistance;
+            const rightEyeY = y + Math.sin(eyeAngle + Math.PI / 4) * eyeDistance;
+
+            ctx.beginPath();
+            ctx.arc(leftEyeX, leftEyeY, eyeRadius, 0, Math.PI * 2);
+            ctx.arc(rightEyeX, rightEyeY, eyeRadius, 0, Math.PI * 2);
+            ctx.fillStyle = '#fff';
+            ctx.fill();
+
+            ctx.beginPath();
+            ctx.arc(leftEyeX, leftEyeY, eyeRadius / 2, 0, Math.PI * 2);
+            ctx.arc(rightEyeX, rightEyeY, eyeRadius / 2, 0, Math.PI * 2);
+            ctx.fillStyle = '#000';
+            ctx.fill();
+
+            ctx.beginPath();
+            ctx.moveTo(x + Math.cos(eyeAngle) * (radius + 3), y + Math.sin(eyeAngle) * (radius + 3));
+            ctx.lineTo(x + Math.cos(eyeAngle - 0.3) * (radius + 6), y + Math.sin(eyeAngle - 0.3) * (radius + 6));
+            ctx.lineTo(x + Math.cos(eyeAngle + 0.3) * (radius + 6), y + Math.sin(eyeAngle + 0.3) * (radius + 6));
+            ctx.closePath();
+            ctx.fillStyle = '#FF5722';
+            ctx.fill();
+
+            ctx.restore();
+        }
+
+        function drawSnakeBody(x, y, radius, index) {
+            const progress = index / snake.length;
+            const bodyRadius = radius * (1 - progress * 0.4);
+
+            ctx.save();
+
+            ctx.beginPath();
+            ctx.arc(x, y, bodyRadius, 0, Math.PI * 2);
+
+            const hue = 120 + progress * 20;
+            const saturation = 50 + progress * 20;
+            const lightness = 40 + progress * 20;
+            
+            const gradient = ctx.createRadialGradient(
+                x - bodyRadius / 3, y - bodyRadius / 3, 0,
+                x, y, bodyRadius
+            );
+            gradient.addColorStop(0, `hsl(${hue}, ${saturation}%, ${lightness + 20}%)`);
+            gradient.addColorStop(1, `hsl(${hue}, ${saturation}%, ${lightness}%)`);
+            ctx.fillStyle = gradient;
+            ctx.fill();
+
+            ctx.strokeStyle = `hsl(${hue}, ${saturation}%, ${lightness - 20}%)`;
+            ctx.lineWidth = 2;
+            ctx.stroke();
+
+            if (index % 2 === 0 && index < snake.length - 2) {
+                const scaleAngle = (index * Math.PI) / 4;
+                const scaleX = x + Math.cos(scaleAngle) * (bodyRadius * 0.6);
+                const scaleY = y + Math.sin(scaleAngle) * (bodyRadius * 0.3);
+                
+                ctx.beginPath();
+                ctx.ellipse(scaleX, scaleY, bodyRadius * 0.4, bodyRadius * 0.15, scaleAngle, 0, Math.PI * 2);
+                ctx.fillStyle = `hsl(${hue}, ${saturation}%, ${lightness + 35}%)`;
+                ctx.fill();
+            }
+
+            ctx.restore();
+        }
+
+        function drawFood() {
+            ctx.fillStyle = '#F44336';
+            ctx.beginPath();
+            ctx.arc(
+                food.x * gridSize + gridSize / 2,
+                food.y * gridSize + gridSize / 2,
+                gridSize / 2 - 2,
+                0,
+                Math.PI * 2
+            );
+            ctx.fill();
+        }
+
+        function update() {
+            direction = nextDirection;
+
+            const head = { ...snake[0] };
+
+            switch (direction) {
+                case 'up':
+                    head.y--;
+                    break;
+                case 'down':
+                    head.y++;
+                    break;
+                case 'left':
+                    head.x--;
+                    break;
+                case 'right':
+                    head.x++;
+                    break;
+            }
+
+            if (checkCollision(head)) {
+                gameOver();
+                return;
+            }
+
+            snake.unshift(head);
+
+            if (head.x === food.x && head.y === food.y) {
+                score += 10;
+                document.getElementById('currentScore').textContent = score;
+                if (score > highScore) {
+                    highScore = score;
+                    localStorage.setItem('snakeHighScore', highScore);
+                    document.getElementById('highScore').textContent = highScore;
+                }
+                generateFood();
+            } else {
+                snake.pop();
+            }
+
+            draw();
+        }
+
+        function checkCollision(head) {
+            if (head.x < 0 || head.x >= tileCount || head.y < 0 || head.y >= tileCount) {
+                return true;
+            }
+
+            return snake.some(segment => segment.x === head.x && segment.y === head.y);
+        }
+
+        function startGame() {
+            if (isGameRunning && !isPaused) return;
+
+            if (!isGameRunning) {
+                initGame();
+            }
+
+            isGameRunning = true;
+            isPaused = false;
+            gameLoop = setInterval(update, gameSpeed);
+
+            document.getElementById('startBtn').disabled = true;
+            document.getElementById('pauseBtn').disabled = false;
+        }
+
+        function pauseGame() {
+            if (!isGameRunning) return;
+
+            if (isPaused) {
+                isPaused = false;
+                gameLoop = setInterval(update, gameSpeed);
+                document.getElementById('pauseBtn').textContent = '暂停';
+            } else {
+                isPaused = true;
+                clearInterval(gameLoop);
+                document.getElementById('pauseBtn').textContent = '继续';
+            }
+        }
+
+        function resetGame() {
+            clearInterval(gameLoop);
+            isGameRunning = false;
+            isPaused = false;
+            initGame();
+            document.getElementById('startBtn').disabled = false;
+            document.getElementById('pauseBtn').disabled = true;
+            document.getElementById('pauseBtn').textContent = '暂停';
+        }
+
+        function gameOver() {
+            clearInterval(gameLoop);
+            isGameRunning = false;
+            document.getElementById('finalScore').textContent = score;
+            document.getElementById('gameOverModal').style.display = 'block';
+            document.getElementById('startBtn').disabled = false;
+            document.getElementById('pauseBtn').disabled = true;
+        }
+
+        function restartGame() {
+            document.getElementById('gameOverModal').style.display = 'none';
+            resetGame();
+            startGame();
+        }
+
+        function exitGame() {
+            document.getElementById('gameOverModal').style.display = 'none';
+            resetGame();
+        }
+
+        document.addEventListener('keydown', (e) => {
+            if (!isGameRunning || isPaused) return;
+
+            switch (e.key) {
+                case 'ArrowUp':
+                    if (direction !== 'down') nextDirection = 'up';
+                    break;
+                case 'ArrowDown':
+                    if (direction !== 'up') nextDirection = 'down';
+                    break;
+                case 'ArrowLeft':
+                    if (direction !== 'right') nextDirection = 'left';
+                    break;
+                case 'ArrowRight':
+                    if (direction !== 'left') nextDirection = 'right';
+                    break;
+            }
+        });
+
+        document.getElementById('startBtn').addEventListener('click', startGame);
+        document.getElementById('pauseBtn').addEventListener('click', pauseGame);
+        document.getElementById('resetBtn').addEventListener('click', resetGame);
+
+        document.getElementById('speedSlider').addEventListener('input', (e) => {
+            const speedValue = parseInt(e.target.value);
+            gameSpeed = speedMap[speedValue].ms;
+            document.getElementById('speedValue').textContent = speedMap[speedValue].label;
+
+            if (isGameRunning && !isPaused) {
+                clearInterval(gameLoop);
+                gameLoop = setInterval(update, gameSpeed);
+            }
+        });
+
+        initGame();
+    </script>
+</body>
+</html>
