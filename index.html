@@ -19,6 +19,8 @@
             align-items: center;
             min-height: 100vh;
             padding: 20px;
+            touch-action: none;
+            user-select: none;
         }
 
         .game-container {
@@ -173,6 +175,103 @@
             gap: 15px;
             margin-top: 20px;
         }
+
+        .mode-selector {
+            display: flex;
+            justify-content: center;
+            gap: 15px;
+            margin-bottom: 20px;
+        }
+
+        .mode-selector label {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            color: #555;
+            font-size: 16px;
+            cursor: pointer;
+        }
+
+        .mode-selector input[type="radio"] {
+            cursor: pointer;
+        }
+
+        .mode-selector span {
+            font-weight: bold;
+            color: #667eea;
+        }
+
+        .touch-controls {
+            display: none;
+            position: fixed;
+            bottom: 20px;
+            left: 50%;
+            transform: translateX(-50%);
+            z-index: 100;
+        }
+
+        .touch-controls.show {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .touch-row {
+            display: flex;
+            gap: 10px;
+        }
+
+        .touch-btn {
+            width: 70px;
+            height: 70px;
+            border-radius: 50%;
+            background: linear-gradient(135deg, rgba(255, 255, 255, 0.9) 0%, rgba(255, 255, 255, 0.7) 100%);
+            border: 2px solid #667eea;
+            color: #667eea;
+            font-size: 28px;
+            font-weight: bold;
+            cursor: pointer;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            box-shadow: 0 4px 15px rgba(0, 0, 0, 0.2);
+            transition: all 0.2s;
+        }
+
+        .touch-btn:active {
+            transform: scale(0.95);
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+        }
+
+        @media (max-width: 600px) {
+            .game-container {
+                padding: 15px;
+            }
+
+            h1 {
+                font-size: 24px;
+            }
+
+            canvas {
+                max-width: 100%;
+                height: auto;
+            }
+
+            .score-board {
+                font-size: 14px;
+            }
+
+            button {
+                padding: 10px 20px;
+                font-size: 14px;
+            }
+
+            .speed-control input[type="range"] {
+                width: 150px;
+            }
+        }
     </style>
 </head>
 <body>
@@ -185,6 +284,17 @@
         </div>
 
         <canvas id="gameCanvas" width="400" height="400"></canvas>
+
+        <div class="mode-selector">
+            <label>
+                <input type="radio" name="gameMode" value="keyboard" checked>
+                <span>键盘模式</span>
+            </label>
+            <label>
+                <input type="radio" name="gameMode" value="touch">
+                <span>触屏模式</span>
+            </label>
+        </div>
 
         <div class="speed-control">
             <label for="speedSlider">游戏速度:</label>
@@ -199,9 +309,21 @@
         </div>
 
         <div class="instructions">
-            <p>🎮 使用键盘方向键 ↑ ↓ ← → 控制蛇的移动</p>
+            <p id="keyboard-instruction">🎮 使用键盘方向键 ↑ ↓ ← → 控制蛇的移动</p>
+            <p id="touch-instruction" style="display: none;">👆 使用屏幕下方的方向按钮控制蛇的移动</p>
             <p>🍎 吃到食物得 10 分</p>
             <p>⚠️ 碰到墙壁或自己，游戏结束</p>
+        </div>
+    </div>
+
+    <div class="touch-controls" id="touchControls">
+        <div class="touch-row">
+            <button class="touch-btn" data-direction="up">↑</button>
+        </div>
+        <div class="touch-row">
+            <button class="touch-btn" data-direction="left">←</button>
+            <button class="touch-btn" data-direction="down">↓</button>
+            <button class="touch-btn" data-direction="right">→</button>
         </div>
     </div>
 
@@ -230,6 +352,7 @@
         let isGameRunning = false;
         let isPaused = false;
         let gameSpeed = 100;
+        let currentMode = 'keyboard';
 
         const speedMap = {
             1: { ms: 200, label: '超慢' },
@@ -531,8 +654,44 @@
             resetGame();
         }
 
-        document.addEventListener('keydown', (e) => {
+        function setGameMode(mode) {
+            currentMode = mode;
+            const touchControls = document.getElementById('touchControls');
+            const keyboardInstruction = document.getElementById('keyboard-instruction');
+            const touchInstruction = document.getElementById('touch-instruction');
+
+            if (mode === 'touch') {
+                touchControls.classList.add('show');
+                keyboardInstruction.style.display = 'none';
+                touchInstruction.style.display = 'block';
+            } else {
+                touchControls.classList.remove('show');
+                keyboardInstruction.style.display = 'block';
+                touchInstruction.style.display = 'none';
+            }
+        }
+
+        function handleTouchControl(touchDirection) {
             if (!isGameRunning || isPaused) return;
+
+            switch (touchDirection) {
+                case 'up':
+                    if (direction !== 'down') nextDirection = 'up';
+                    break;
+                case 'down':
+                    if (direction !== 'up') nextDirection = 'down';
+                    break;
+                case 'left':
+                    if (direction !== 'right') nextDirection = 'left';
+                    break;
+                case 'right':
+                    if (direction !== 'left') nextDirection = 'right';
+                    break;
+            }
+        }
+
+        document.addEventListener('keydown', (e) => {
+            if (!isGameRunning || isPaused || currentMode !== 'keyboard') return;
 
             switch (e.key) {
                 case 'ArrowUp':
@@ -563,6 +722,32 @@
                 clearInterval(gameLoop);
                 gameLoop = setInterval(update, gameSpeed);
             }
+        });
+
+        document.querySelectorAll('input[name="gameMode"]').forEach(radio => {
+            radio.addEventListener('change', (e) => {
+                setGameMode(e.target.value);
+            });
+        });
+
+        document.querySelectorAll('.touch-btn').forEach(btn => {
+            const handleTouchStart = (e) => {
+                e.preventDefault();
+                const direction = btn.getAttribute('data-direction');
+                handleTouchControl(direction);
+                btn.style.transform = 'scale(0.95)';
+            };
+
+            const handleTouchEnd = (e) => {
+                e.preventDefault();
+                btn.style.transform = 'scale(1)';
+            };
+
+            btn.addEventListener('touchstart', handleTouchStart, { passive: false });
+            btn.addEventListener('touchend', handleTouchEnd, { passive: false });
+            btn.addEventListener('mousedown', handleTouchStart);
+            btn.addEventListener('mouseup', handleTouchEnd);
+            btn.addEventListener('mouseleave', handleTouchEnd);
         });
 
         initGame();
